@@ -1,0 +1,5 @@
+MediaPipe Pose Landmarker Lite (float16/1) and MediaPipe Tasks Vision 0.10.14
+Google / The MediaPipe Authors
+https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker
+https://www.npmjs.com/package/@mediapipe/tasks-vision/v/0.10.14
+See LICENSE.txt for Apache License 2.0.

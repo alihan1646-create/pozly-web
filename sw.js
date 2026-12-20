@@ -1,0 +1,5 @@
+const cacheName='pozly-07-v1'
+const paths=['./','./index.html','./app.webmanifest','./logo-192.png','./logo-512.png','./pose-core.js','./pose-simd.js','./pose-compat.js'].map(x=>new URL(x,self.registration.scope).href)
+self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(cacheName);await c.addAll(paths.slice(0,5));await self.skipWaiting()})()))
+self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('pozly-')&&k!==cacheName)await caches.delete(k);await self.clients.claim()})()))
+self.addEventListener('fetch',e=>{const req=e.request;if(req.method!=='GET'||!paths.includes(req.url))return;e.respondWith((async()=>{const c=await caches.open(cacheName);const hit=await c.match(req);if(hit)return hit;const res=await fetch(req);if(res.ok&&!res.redirected&&!/no-store|private/i.test(res.headers.get('Cache-Control')||''))try{await c.put(req,res.clone())}catch{}return res})())})
