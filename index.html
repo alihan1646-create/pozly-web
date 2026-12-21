@@ -82,6 +82,21 @@ body{padding-top:env(safe-area-inset-top);-webkit-text-size-adjust:100%}
 .recap p{margin:5px 0}.coach .row{flex-wrap:wrap;gap:7px}.coach .tab{min-height:44px}
 button{touch-action:manipulation}button:focus-visible{outline:2px solid #daff65;outline-offset:3px}
 @media(max-width:520px){.empty .stack{padding:8px 0}.empty .stack img{max-width:86px}.toolbar h1{font-size:clamp(18px,5vw,24px)}.empty{padding:15px 12px 22px}.panel{padding:17px}.coach{padding:11px 13px}.coach p{line-height:1.4}.empty .primary{min-height:48px}.empty h2{font-size:26px}}
+.friend{border:1px solid #daff6536;padding:20px;border-radius:23px 23px 23px 5px;background:linear-gradient(130deg,#262d1a,#1c201a 64%,#1b1c1a);margin:0 0 20px;min-width:0}
+.friend .by{font-size:14px;display:flex;align-items:center;gap:7px;color:var(--lime);font-weight:750;letter-spacing:.4px}
+.by span{font-weight:500;color:#c6cbbd;letter-spacing:0}
+.friend p{color:#fafcf6;font-weight:500;line-height:1.48;font-size:18px;margin:11px 0 13px;max-width:64ch}
+.friend .asks{display:flex;flex-wrap:wrap;gap:6px}
+.asks button{border:1px solid #ffffff38;border-radius:24px;color:#f2f5ee;min-height:40px;font-size:14px;padding:7px 12px}
+.asks button[aria-pressed=true]{color:#171b10;border-color:var(--lime);background:var(--lime);font-weight:650}
+.stats{border-top:1px solid var(--line);padding-top:10px}
+.stats>div,.stats>p{margin:13px 0}.stats summary{cursor:pointer;color:var(--lime);padding:10px 0}
+.panel .friend{margin:0}.recap{margin:0 0 13px;gap:2px;background:none;border:none;padding:0}
+.legal{max-width:720px;margin:auto;overflow-wrap:anywhere}
+.duo>*{min-width:0}.duo .photo{align-self:start}.detail .photo:has(svg){position:relative}
+@media(max-width:760px){.friend{padding:16px}.friend p{font-size:16px}.asks button{font-size:13px;min-height:41px;padding:7px 10px}.detail .panel:has(.friend){padding:0;gap:11px}.detail .photo:has(img[alt^="Kare"]){width:min(100%,33vh);max-height:37vh;min-height:160px}.recap{padding:0}.recap h2{font-size:24px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
 </style><body>
 <header><button class=logo onclick="home()" aria-label="Pozly ana sayfa"><svg viewBox="0 0 36 36" fill="#daff65"><path fill-rule="evenodd" d="M2 34 7 11Q9 2 19 2H24Q36 3 33 15Q31 25 21 25H13L11 34ZM15 17H21A4 4 0 1 0 21 9H17Z"/><path d="M18 28h9l-6 6h-5z"/></svg>POZLY</button><nav></nav><button class=tool id=help aria-label="Gizlilik ve kullanım" onclick="info()"></button></header>
 <main></main><div id=msg role=status></div>
@@ -226,7 +241,61 @@ function recap(){
  const top=pics[0],second=pics[1]
  let why=top.a>second.a&&top.b>second.b?'Işığı daha dengeli ve ayrıntıları daha belirgin.':top.weighted&&top.pose.frame>second.pose.frame?'Kadrajda daha iyi konumlanmışsın.':top.a>second.a?'Işık dengesi ikinci kareden daha iyi.':top.b>second.b?'Ayrıntılar ikinci kareden daha belirgin.':'Toplam puanı daha yüksek.'
  if(top.score===second.score)why='En yüksek puanı birden fazla kare aldı. İfadeni en iyi yansıtanı seç.'
- return '<div class="panel recap"><small>'+(top.weighted?'POZ KOÇU · '+n+' / '+pics.length+' KARE':top.active?'YALNIZCA TEKNİK PUAN · '+n+' / '+pics.length+' POZ':'IŞIK VE AYRINTI')+'</small><h2>'+(top.score===second.score?'Puanlar eşit':'Önerim '+top.n+'. kare')+'</h2><p>'+why+'</p>'+(top.active&&!top.weighted?'<p>Her karede iki omuz birden bulunamadı. Poz önerilerini kareleri açarak görebilirsin.</p>':'')+'</div>'
+ return '<div class="panel recap"><small>'+(top.weighted?'POZ KOÇU · '+n+' / '+pics.length+' KARE':top.active?'YALNIZCA TEKNİK PUAN · '+n+' / '+pics.length+' POZ':'IŞIK VE AYRINTI')+'</small><h2>'+(top.score===second.score?'Zirvede eşitlik':'Önerim '+top.n+'. kare')+'</h2>'+(top.score===second.score?'<p>'+why+'</p>':'')+(top.active&&!top.weighted?'<p>Her karede iki omuz birden bulunamadı. Poz önerilerini kareleri açarak görebilirsin.</p>':'')+'</div>'
+}
+
+// All decisions are based on the selected image and the current batch. No network.
+function poseDetails(valid,points,l,r,ratio){
+ const near=(i,j)=>valid(i)&&valid(j)&&Math.hypot((points[i].x-points[j].x)*ratio,points[i].y-points[j].y)<.62*Math.abs(l.x-r.x)*ratio
+ return {cx:(l.x+r.x)/2,span:Math.abs(l.x-r.x),edge:Math.min(l.x,r.x)<.05||Math.max(l.x,r.x)>.95,
+ high:valid(0)&&points[0].y<.12,feet:[27,28].every(valid),low:[27,28].every(valid)&&Math.max(points[27].y,points[28].y)>.94,
+ handsUp:[15,16].every(i=>valid(i)&&points[i].y<Math.min(l.y,r.y)-.05),
+ faceHand:near(15,0)||near(16,0),hipHand:near(15,23)||near(16,24)}
+}
+function styleOf(d,w,h){
+ let L=0,R=0,red=0,green=0,blue=0,contrast=0
+ for(let i=0;i<d.length;i+=4){
+  const x=i/4%w,v=.299*d[i]+.587*d[i+1]+.114*d[i+2]
+  if(x<w/2)L+=v;else R+=v
+  red+=d[i];green+=d[i+1];blue+=d[i+2];contrast+=v*v
+ }
+ const n=w*h,mean=(L+R)/n
+ return {mean,side:(L-R)*2/n,spread:Math.sqrt(Math.max(0,contrast/n-mean*mean)),tone:(red-blue)/n,leaf:(green-Math.max(red,blue))/n,vertical:h>w*1.13}
+}
+function friendText(p,list,mode=0){
+ const q=p.pose,s=p.style,only=list.length===1,top=list[0],leader=p.score===top.score
+ const tied=!only&&leader&&list[1].score===p.score,other=only?null:top===p?list[1]:top
+ const flat=s.spread<6, dark=s.mean<82,bright=s.mean>183
+ const color=s.leaf>12?'Yeşil tonlar kareye ferah bir hava vermiş.':s.tone< -15?'O serin mavi tonlar çok hoşuma gitti.':s.tone>18?'Bu sıcak tonlar fotoğrafa samimi bir hava katmış.':''
+ const light=flat?'Bu karede pek ayrıntı seçemiyorum.':dark?'Bana biraz karanlık geldi, detaylar gölgede kalmış.':bright?'Işık bayağı güçlü, açık yerlerde biraz detay kayboluyor.':Math.abs(s.side)>33?'Fotoğrafın '+(s.side>0?'sol':'sağ')+' tarafı daha aydınlık.':s.spread<26?'Tonlar birbirine yakın, yumuşak bir havası var.':p.a>=85?'Işık tam kararında bence.':p.b>65?'Küçük detaylar bile göze çarpıyor.':'Bence ışıkla biraz oynayabiliriz.'
+ const pose=!q?'':q.edge?'Omzun tam kenara denk gelmiş.':q.high?'Üstte biraz daha boşluk olsa süper olurdu.':q.low?'Ayakların alt kenara çok yaklaşmış.':q.handsUp?'İki elini de kaldırdığın bu poz çok enerjik!':q.faceHand?'Elini yüzüne yaklaştırman poza hareket katmış.':q.tilt>15?'Omuzlarını böyle çapraz tutman kareye hareket katmış.':q.feet?'Boydan pozun güzel oturmuş, çevrene de yer kalmış.':q.hipHand?'Elinin beline yakın durması pozu daha rahat göstermiş.':q.cx<.32||q.cx>.68?'Bir yanda durman hoşuma gitti, diğer tarafta mekâna yer kalmış.':q.span>.48?'Bu yakın plan bence profil fotoğrafına çok yakışır.':q.tilt>5?'Omzundaki o hafif eğim pozu daha doğal göstermiş.':'Kadrajın ortasına çok güzel yerleşmişsin.'
+ const tip=flat?'Önce kameranın netlediği yeri kontrol et, bir de farklı bir kare deneyelim.':dark?'Telefonu sabit tutup daha aydınlık bir yerde bir tane daha çeksene.':bright?'Ekranda en aydınlık yere dokunup pozlamayı biraz kıs.':q?.edge?'Bir adım geri çekil, iki omzuna da biraz yer açılsın.':q?.high?'Telefonu azıcık yukarı çevir, başının üstünde biraz alan kalsın.':q?.low?'Kamerayı biraz geriye al, ayaklarının altında da boşluk kalsın.':p.b<18?'Ayrıntı istediğin noktaya dokunup telefonu sabit tutarak tekrar çek.':!q?p.active?'Pozuna da bakmamı istersen iki omzunun göründüğü tek kişilik bir fotoğraf seç.':'Aynı sahneyi bir de farklı açıdan çekip ışığı karşılaştıralım.':q.handsUp?'Bir kolunu aşağı indirip diğerini havada bırak, bakalım hangisi daha iyi olacak.':q.faceHand?'Elini hafifçe çenene doğru kaydır, gözlerin de kameradan biraz uzağa baksın.':q.feet?'Bir ayağını öne al, sanki yürürken arkadaşın seni çekmiş gibi olsun.':q.tilt>15?'Bir de telefonu düz tutup omuzlarını serbest bırakarak denesene.':q.span>.48?'Yüzünü hafifçe ışığa çevirip biraz daha uzaktan çekmeyi dene.':'Gövdeni hafif yana çevir, sonra kameraya doğru bak. Bence o da çok yakışır.'
+ if(mode===1)return tip
+ if(mode===2){
+  if(!other)return light+' '+tip
+  if(tied)return 'Puanlar aynı, ikisi arasında kaldım. '+(q?.feet?'Bu kareyi boydan bir paylaşım için ayırırdım.':q?.span>.48?'Profil için bu yakın planı seçerdim.':'Ben olsam içime en çok sineni paylaşırdım.')
+  const win=top,lose=leader?other:p
+  const reasons=[[.4125*(win.a-lose.a),'ışığı daha dengeli'],[.3375*(win.b-lose.b),'detaylar daha belirgin']]
+  if(win.weighted)reasons.push([.25*(win.pose.frame-lose.pose.frame),'kadrajda daha iyi yerleşmişsin'])
+  return 'Ben '+win.n+'. kareyi seçerdim. '+lose.n+'. kareye göre '+reasons.sort((a,b)=>b[0]-a[0])[0][1]+'. '+(win.score-lose.score<=3?'Ama aralarında çok az fark var, ikisini de sakla.':'')
+ }
+ if(flat)return light+' '+tip
+ const intro=only?'':tied?'Bunda da aklım kaldı! ':leader?'Ben olsam '+p.n+'. kareyi atardım! ':top.score-p.score<=3?'Bu da favorime çok yakın. ':''
+ if(!q)return intro+light+' '+(!dark&&!bright&&color?color:tip)
+ if(q.edge||q.high||q.low){
+  const good=q.feet?'Boydan çekince hem sen hem ortam güzel görünmüş.':q.faceHand?'Elini yüzüne yaklaştırdığın anı sevdim.':q.hipHand?'Elini beline yakın tutunca poz daha doğal durmuş.':color||light
+  return intro+good+' '+pose
+ }
+ return intro+pose+' '+(dark||bright?light:color&&q.span<.46?color:light)
+}
+function friendCard(p){
+ const i=pics.indexOf(p)
+ return '<section class="friend" aria-label="Arkadaş yorumu"><div class="by"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 11c0 5-5 9-10 8l-6 2 1-5C0 9 5 3 12 3c5 0 8 3 8 8Z"/><path d="M8 10h1m5 0h1m-6 3q3 3 6 0"/></svg>POZLY <span>· '+(p.pose?'Poz koçu':'Işık ve detay')+'</span></div><p aria-live="polite">'+friendText(p,pics)+'</p><div class="asks">'+['İlk yorum','Bir daha çeksem?',pics.length>1?'Hangisini atayım?':'Işık nasıl?'].map((label,k)=>'<button type="button" aria-pressed="'+(k===0)+'" onclick="reply(this,'+i+','+k+')">'+label+'</button>').join('')+'</div></section>'
+}
+function reply(b,i,k){
+ const panel=b.closest('.friend')
+ panel.querySelector('p').textContent=friendText(pics[i],pics,k)
+ panel.querySelectorAll('button').forEach((a,j)=>a.setAttribute('aria-pressed',String(j===k)))
 }
 
 function interpret(points,ratio){
@@ -242,7 +311,7 @@ function interpret(points,ratio){
  if(tilt>15)tips.push('Omuz çizgin eğimli. Daha düz bir portre için telefonu ve omuzlarını hizalamayı dene.')
  else tips.push('Omuzların dengeli görünüyor. Bir sonraki karede gövdeni hafifçe yana çevirmeyi dene.')
  if([27,28].every(valid)&&Math.max(points[27].y,points[28].y)>.94){frame-=15;tips.push('Ayaklarına yer açmak için bir adım geri çekil.')}
- return {frame,tilt,tips:tips.slice(0,3),line:[l.x,l.y,r.x,r.y],ratio}
+ return {...poseDetails(valid,points,l,r,ratio),frame,tilt,tips:tips.slice(0,3),line:[l.x,l.y,r.x,r.y],ratio}
 }
 function poseFor(img){
  const input=document.createElement('canvas'),scale=Math.min(1,800/Math.max(img.naturalWidth,img.naturalHeight))
@@ -297,14 +366,14 @@ function mood(){
 
 function gallery(){
 if(loading)return
-if(!pics.length){show(1,bar('Kareleri karşılaştır')+'<div class=empty>'+stack([0,2,1])+'<h2>Hangisini paylaşsan?</h2><p>'+(coachEnabled?'Tek portreni incele veya en fazla 10 kareyi karşılaştır.':'Benzer 2–10 kareyi ışık ve ayrıntıya göre karşılaştır.')+'</p>'+coachControls()+btn(icon('stack')+'Fotoğrafları seç','pick()','primary')+btn('Örneklerle dene '+'','analyze(art.slice(0,3),true)','link')+'<p style="font-size:13px">'+icon('lock')+' Fotoğraflar cihazında işlenir.</p></div>');return}
+if(!pics.length){show(1,bar('Kareleri karşılaştır')+'<div class=empty>'+stack([0,2,1])+'<h2>Hangisini paylaşsan?</h2><p>'+(coachEnabled?'1–10 fotoğraf seç. POZLY karelerini puanlasın, bir arkadaş gibi yorumlasın.':'Benzer 2–10 kareyi ışık ve ayrıntıya göre karşılaştır.')+'</p>'+coachControls()+btn(icon('stack')+'Fotoğrafları seç','pick()','primary')+btn('Örneklerle dene '+'','analyze(art.slice(0,3),true)','link')+'<p style="font-size:13px">'+icon('lock')+' Fotoğraflar cihazında işlenir.</p></div>');return}
 show(1,bar(demo?'Örnek sonuçlar':'Karelerin', 'home()',btn('Temizle','clearPics();gallery()','link'))+
-recap()+'<div class=grid>'+pics.map((p,i)=>btn('<img alt="" class=cover src="'+p.url+'"><span class=pill>'+(i===0?'★ İLK SIRA':num(i+1)+' / '+num(pics.length))+'</span><span>Kare '+p.n+'</span><b>'+p.score+'</b>','result('+i+')','choice')).join('')+'</div><div class=bar>'+btn('İlk kareyi incele '+'','result(0)','primary')+btn('Yeni seçim','pick()','secondary')+'</div><p>'+rationale(pics[0])+'</p><div class=bar>'+btn('Yeni analiz ayarları','clearPics();gallery()','link')+'</div>')
+recap()+friendCard(pics[0])+'<div class=grid>'+pics.map((p,i)=>btn('<img alt="" class=cover src="'+p.url+'"><span class=pill>'+(p.score===pics[0].score&&pics[1].score===p.score?'EŞİT PUAN':i===0?'★ İLK SIRA':num(i+1)+' / '+num(pics.length))+'</span><span>Kare '+p.n+'</span><b>'+p.score+'</b>','result('+i+')','choice')).join('')+'</div><div class=bar>'+btn('İlk sıradaki kareyi aç '+'','result(0)','primary')+btn('Yeni seçim','pick()','secondary')+'</div><p>'+rationale(pics[0])+'</p><div class=bar>'+btn('Yeni analiz ayarları','clearPics();gallery()','link')+'</div>')
 }
 function pick(){selectPhotos($('#files'),true)}
 function clearPics(){if(!demo)pics.forEach(p=>URL.revokeObjectURL(p.url));pics.length=0;demo=false}
 function measure(d,w){let light=0,edges=0,clip=0,y=[];for(let i=0;i<d.length;i+=4){let v=.299*d[i]+.587*d[i+1]+.114*d[i+2],k=i/4;y.push(v);light+=v;if(v<8||v>247)clip++;if(k>=w&&k%w)edges+=Math.abs(v-y[k-1])+Math.abs(v-y[k-w])}
-let a=Math.max(0,Math.round(100-Math.abs(light/y.length-128)*.65-clip/y.length*60)),b=Math.min(100,Math.round(edges/y.length*3));return {a,b,score:Math.round(.55*a+.45*b)}}
+let a=Math.max(0,Math.round(100-Math.abs(light/y.length-128)*.65-clip/y.length*60)),b=Math.min(100,Math.round(edges/y.length*3));return {style:styleOf(d,w,y.length/w),a,b,score:Math.round(.55*a+.45*b)}}
 
 $('#files').onchange=e=>{const a=Array.from(e.target.files);e.target.value='';analyze(a,false)}
 async function analyze(list,sample){
@@ -351,10 +420,18 @@ function drawShoulders(p){
 }
 function result(i){let p=pics[i]
 let meters=[['Işık dengesi',p.a],['Kenar ayrıntısı',p.b],...(p.weighted?[['Kadraj payı',p.pose.frame]]:[])].map(([s,v])=>'<div><div class=row>'+s+'<b>'+v+'/100</b></div><div class=meter><i style="width:'+v+'%"></i></div></div>').join('')
-show(1,'<div class=detail>'+bar(demo?'Örnek analiz':'Kare analizi',pics.length===1?'clearPics();gallery()':'gallery()')+'<div class=duo><div class=photo><img alt="Kare '+p.n+'" style="object-fit:contain" src="'+p.url+'"></div><div class=panel><small>'+num(i+1)+'. SIRA / '+num(pics.length)+'</small><h2>Kare '+p.n+' &nbsp;<em>'+p.score+'/100</em></h2>'+meters+'<p style="font-size:14px">'+rationale(p)+'</p>'+findings(p)+'<div class=thumbs>'+pics.map((q,j)=>btn('<img alt="Kare '+q.n+'" src="'+q.url+'">','result('+j+')',j===i?'selected':'')).join('')+'</div>'+(pics.length===1?btn('Yeni analiz','clearPics();gallery()','primary'):btn('Sonraki kare','result('+((i+1)%pics.length)+')','primary'))+'</div></div></div>')
+show(1,'<div class=detail>'+bar(demo?'Örnek analiz':'Kare analizi',pics.length===1?'clearPics();gallery()':'gallery()')+'<div class=duo><div class=photo><img alt="Kare '+p.n+'" style="object-fit:contain;object-position:50% 50%" src="'+p.url+'"></div><div class=panel><small>'+num(i+1)+'. SIRA / '+num(pics.length)+'</small><h2>Kare '+p.n+' &nbsp;<em>'+p.score+'/100</em></h2>'+friendCard(p)+'<details class=stats><summary>Puanın ayrıntıları</summary>'+meters+'<p style="font-size:14px">'+rationale(p)+'</p>'+findings(p)+'</details><div class=thumbs>'+pics.map((q,j)=>btn('<img alt="Kare '+q.n+'" src="'+q.url+'">','result('+j+')',j===i?'selected':'')).join('')+'</div>'+(pics.length===1?btn('Yeni analiz','clearPics();gallery()','primary'):btn('Sonraki kare','result('+((i+1)%pics.length)+')','primary'))+'</div></div></div>')
 drawShoulders(p);$('.selected').scrollIntoView({block:'nearest',inline:'nearest'});window.scrollTo(0,0)}
-function info(){show(-1,bar('POZLY hakkında')+'<div class=panel><small>POZLY STUDIO · 0.7</small><h2>Fotoğrafların sende kalır.</h2><p>Seçtiğin fotoğraflar bu sayfada işlenir. Sunucuya gönderilmez. Sayfayı yenilediğinde seçim sıfırlanır. Favoriler için yalnızca örnek poz numaraları bu cihazda saklanır.</p><p>Örnek görseller yapay zekâyla üretildi. Poz rehberi seçtiğin mekânı veya renk benzerliğini kullanır. Açıp kapatabileceğin Google MediaPipe poz modeli, omuz eğimi ve kadrajdaki konum için tahmin üretir. Yüz tanıma veya güzellik puanlaması yapılmaz.</p><p>'+('Poz motoru ve model bu sürüme dahildir. Web sürümünde ilk analizde internet bağlantısı gerekir. Yalnızca seçtiğin görselleri işler. Kamera veya galeri seçicisi işletim sisteminde geçici dosya oluşturabilir.')+'</p>'+btn('Seçimleri ve favorileri sil','resetAll()','secondary')+'</div>')}
+function info(){show(-1,bar('POZLY hakkında')+'<div class=panel><small>POZLY STUDIO · 1.0</small><h2>Fotoğrafların sende kalır.</h2><p>Seçtiğin fotoğraflar bu sayfada işlenir. Sunucuya gönderilmez. Sayfayı yenilediğinde seçim sıfırlanır. Favoriler için yalnızca örnek poz numaraları bu cihazda saklanır.</p><p>Örnek görseller yapay zekâyla üretildi. Poz rehberi seçtiğin mekânı veya renk benzerliğini kullanır. Açıp kapatabileceğin Google MediaPipe poz modeli, omuz eğimi ve kadrajdaki konum için tahmin üretir. Yüz tanıma veya güzellik puanlaması yapılmaz.</p><p>'+('Poz motoru ve model bu sürüme dahildir. Web sürümünde ilk analizde internet bağlantısı gerekir. Yalnızca seçtiğin görselleri işler. Kamera veya galeri seçicisi işletim sisteminde geçici dosya oluşturabilir.')+'</p>'+btn('Gizlilik politikası ve destek','privacy()','primary')+btn('Seçimleri ve favorileri sil','resetAll()','secondary')+'</div>')}
+function privacy(){show(-1,bar('Gizlilik ve destek','info()')+'<article class="panel legal">'+"<h2>Gizlilik politikası</h2><p>POZLY · 22 Aralık 2026</p><h3>Fotoğraflar ve poz verileri</h3><p>POZLY yalnızca seçtiğin fotoğrafları ya da kamera ile çekmeyi seçtiğin kareyi açar. Işık, renk, ayrıntı ve kadraj analizi cihazında yapılır. Poz koçu açıksa MediaPipe geçici vücut noktaları tahmin eder. Yüz kimliği veya güzellik analizi yapılmaz. Yorumlar bu ölçümlere göre seçilen Türkçe cümlelerden oluşur. Ölçümler hatalı olabilir.</p><h3>Saklama ve silme</h3><p>POZLY fotoğraflarını, poz noktalarını, puanları ve yorumları bir sunucuya göndermez, satmaz veya üçüncü kişilerle paylaşmaz. Bunlar oturumda geçici tutulur. Seçimlerini ve favorilerini uygulamadaki bilgi menüsünden temizleyebilirsin. Uygulama yalnızca örnek poz favorilerinin numaralarını kalıcı tutar. Silme işlemi galerindeki asıl dosyaları etkilemez. İşletim sistemi veya kamera kendi geçici kopyalarını oluşturabilir.</p><h3>Bağlantılar</h3><p>Mobil paketlerde model cihazdadır. Hesap, reklam veya analiz hizmeti kullanılmaz. Web sürümünde tarayıcı uygulama dosyalarını önbelleğe alabilir. Siteyi ziyaret ettiğinde GitHub Pages bağlantı bilgilerini kendi gizlilik kurallarına göre işleyebilir. Destek için GitHub’ı açmak isteğe bağlıdır.</p><h2>POZLY desteği</h2><h3>Nasıl denerim?</h3><p>Kareleri karşılaştır bölümünde Örneklerle dene seçeneğine dokun. Bir kareyi açarak puanı, yorumu ve çekim önerisini görebilirsin. Tek fotoğraf için poz koçunu açık tut.</p><h3>Omuzlar görünmüyor mu?</h3><p>İki omzunun da göründüğü aydınlık bir fotoğraf kullan. Dosya açılmazsa JPG veya PNG dene. Web sürümünde ilk analiz için internet bağlantını kontrol et.</p><h3>Destek ve gizlilik talepleri</h3><p>POZLY ekibine pozly-web deposundaki Issues bölümünden ulaşabilirsin. Bildirimler herkese açıktır. Fotoğraf, kişisel bilgi veya şifre ekleme. Cihaz modelini, uygulama sürümünü ve karşılaştığın sorunu yazman yeterli.</p>"+'<p>github.com/alihan1646-create/pozly-web/issues</p><a href="https://github.com/alihan1646-create/pozly-web/issues" rel="noreferrer" class="link">GitHub’da destek al ↗</a>'+btn('Seçimleri ve favorileri sil','resetAll()','secondary')+'</article>')}
 function resetAll(){coachEnabled=true;statusLine='';if(poseEngine){poseEngine.close();poseEngine=null}clearPics();removePlace();favs.clear();try{localStorage.removeItem('pozly.likes')}catch{}home();note('Seçimler ve favoriler silindi.')}
+window.pozlyBack=function(){
+ if(loading||loadingModel)return true
+ const back=document.querySelector('main button[aria-label="Geri"]')
+ if(back){back.click();return true}
+ if(page!==0){home();return true}
+ return false
+}
 home()
 if(location.protocol==='https:'&&location.hostname!=='appassets.androidplatform.net'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
 </script></body></html>
